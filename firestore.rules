@@ -1,0 +1,211 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Validation helpers
+    function isValidLedger(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId.size() <= 128 &&
+             data.initialCash is number &&
+             data.initialCash >= -100000000 &&
+             data.initialCash <= 1000000000 &&
+             data.selectedDay is string &&
+             data.selectedDay.size() >= 3 &&
+             data.selectedDay.size() <= 16 &&
+             data.dayFilterMode is string &&
+             data.dayFilterMode in ['all31', 'recorded'] &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidDayRecord(data) {
+      return data.day is string &&
+             data.day.size() >= 3 &&
+             data.day.size() <= 16 &&
+             data.dayOrder is int &&
+             data.dayOrder >= 1 &&
+             data.dayOrder <= 31 &&
+             data.cash is number &&
+             data.cash >= 0 &&
+             data.cash <= 100000000 &&
+             data.card is number &&
+             data.card >= 0 &&
+             data.card <= 100000000 &&
+             data.ded1 is number &&
+             data.ded1 >= 0 &&
+             data.ded1 <= 100000000 &&
+             data.rec1 is string &&
+             data.rec1.size() <= 100 &&
+             data.ded2 is number &&
+             data.ded2 >= 0 &&
+             data.ded2 <= 100000000 &&
+             data.rec2 is string &&
+             data.rec2.size() <= 100 &&
+             data.ded3 is number &&
+             data.ded3 >= 0 &&
+             data.ded3 <= 100000000 &&
+             data.rec3 is string &&
+             data.rec3.size() <= 100 &&
+             data.addition is number &&
+             data.addition >= 0 &&
+             data.addition <= 100000000 &&
+             data.notes is string &&
+             data.notes.size() <= 400 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidCigaretteItem(data) {
+      return data.sortOrder is int &&
+             data.sortOrder >= 1 &&
+             data.sortOrder <= 100 &&
+             data.name is string &&
+             data.name.size() <= 120 &&
+             data.q1 is number &&
+             data.q1 >= 0 &&
+             data.q1 <= 1000000 &&
+             data.q2 is number &&
+             data.q2 >= 0 &&
+             data.q2 <= 1000000 &&
+             data.rem is number &&
+             data.rem >= 0 &&
+             data.rem <= 1000000 &&
+             data.cost is number &&
+             data.cost >= 0 &&
+             data.cost <= 10000000 &&
+             data.sell is number &&
+             data.sell >= 0 &&
+             data.sell <= 10000000 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidFixedExpense(data) {
+      return data.sortOrder is int &&
+             data.sortOrder >= 1 &&
+             data.sortOrder <= 50 &&
+             data.type is string &&
+             data.type.size() >= 1 &&
+             data.type.size() <= 120 &&
+             data.amount is number &&
+             data.amount >= 0 &&
+             data.amount <= 100000000 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    // User-scoped ledgers
+    match /users/{userId}/ledgers/{ledgerId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(ledgerId);
+      allow create: if isOwner(userId) &&
+                       isValidId(ledgerId) &&
+                       incoming().keys().hasAll(['userId', 'initialCash', 'selectedDay', 'dayFilterMode', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'initialCash', 'selectedDay', 'dayFilterMode', 'createdAt', 'updatedAt']) &&
+                       isValidLedger(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(ledgerId) &&
+                       isValidLedger(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['initialCash', 'selectedDay', 'dayFilterMode', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(ledgerId);
+
+      // Daily sales & 3-person deductions subcollection
+      match /days/{dayId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(ledgerId) && isValidId(dayId);
+        allow create: if isOwner(userId) &&
+                         isValidId(ledgerId) &&
+                         isValidId(dayId) &&
+                         incoming().keys().hasAll(['day', 'dayOrder', 'cash', 'card', 'ded1', 'rec1', 'ded2', 'rec2', 'ded3', 'rec3', 'addition', 'notes', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['day', 'dayOrder', 'cash', 'card', 'ded1', 'rec1', 'ded2', 'rec2', 'ded3', 'rec3', 'addition', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidDayRecord(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(ledgerId) &&
+                         isValidId(dayId) &&
+                         isValidDayRecord(incoming()) &&
+                         incoming().day == existing().day &&
+                         incoming().dayOrder == existing().dayOrder &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['cash', 'card', 'ded1', 'rec1', 'ded2', 'rec2', 'ded3', 'rec3', 'addition', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(ledgerId) && isValidId(dayId);
+      }
+
+      // 50-row cigarette inventory subcollection
+      match /cigarettes/{cigId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(ledgerId) && isValidId(cigId);
+        allow create: if isOwner(userId) &&
+                         isValidId(ledgerId) &&
+                         isValidId(cigId) &&
+                         incoming().keys().hasAll(['sortOrder', 'name', 'q1', 'q2', 'rem', 'cost', 'sell', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['sortOrder', 'name', 'q1', 'q2', 'rem', 'cost', 'sell', 'createdAt', 'updatedAt']) &&
+                         isValidCigaretteItem(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(ledgerId) &&
+                         isValidId(cigId) &&
+                         isValidCigaretteItem(incoming()) &&
+                         incoming().sortOrder == existing().sortOrder &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'q1', 'q2', 'rem', 'cost', 'sell', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(ledgerId) && isValidId(cigId);
+      }
+
+      // Fixed monthly expenses subcollection
+      match /expenses/{expId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(ledgerId) && isValidId(expId);
+        allow create: if isOwner(userId) &&
+                         isValidId(ledgerId) &&
+                         isValidId(expId) &&
+                         incoming().keys().hasAll(['sortOrder', 'type', 'amount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['sortOrder', 'type', 'amount', 'createdAt', 'updatedAt']) &&
+                         isValidFixedExpense(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(ledgerId) &&
+                         isValidId(expId) &&
+                         isValidFixedExpense(incoming()) &&
+                         incoming().sortOrder == existing().sortOrder &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['type', 'amount', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(ledgerId) && isValidId(expId);
+      }
+    }
+  }
+}

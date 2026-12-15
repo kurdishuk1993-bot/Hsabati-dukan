@@ -1,0 +1,199 @@
+{
+  "entities": {
+    "LedgerConfig": {
+      "title": "LedgerConfig",
+      "description": "Shop monthly ledger settings including starting cash balance, selected screenshot day, and filter mode.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID"
+        },
+        "initialCash": {
+          "type": "number",
+          "description": "Starting cash balance for the month"
+        },
+        "selectedDay": {
+          "type": "string",
+          "description": "Currently selected day label (e.g. 07-Dec)"
+        },
+        "dayFilterMode": {
+          "type": "string",
+          "enum": ["all31", "recorded"],
+          "description": "Filter mode for daily ledger rows"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on update (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": ["userId", "initialCash", "selectedDay", "dayFilterMode", "createdAt", "updatedAt"]
+    },
+    "DayRecord": {
+      "title": "DayRecord",
+      "description": "Daily sales and 3-person deduction cashflow record for a single day in December.",
+      "type": "object",
+      "properties": {
+        "day": {
+          "type": "string",
+          "description": "Day label (01-Dec to 31-Dec)"
+        },
+        "dayOrder": {
+          "type": "integer",
+          "description": "Numeric day of month (1 to 31)"
+        },
+        "cash": {
+          "type": "number",
+          "description": "Cash sales for the day"
+        },
+        "card": {
+          "type": "number",
+          "description": "Card sales for the day"
+        },
+        "ded1": {
+          "type": "number",
+          "description": "Deduction slot 1 amount"
+        },
+        "rec1": {
+          "type": "string",
+          "description": "Deduction slot 1 recipient name"
+        },
+        "ded2": {
+          "type": "number",
+          "description": "Deduction slot 2 amount"
+        },
+        "rec2": {
+          "type": "string",
+          "description": "Deduction slot 2 recipient name"
+        },
+        "ded3": {
+          "type": "number",
+          "description": "Deduction slot 3 amount"
+        },
+        "rec3": {
+          "type": "string",
+          "description": "Deduction slot 3 recipient name"
+        },
+        "addition": {
+          "type": "number",
+          "description": "External cash addition for the day"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Daily ledger notes"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on update (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": ["day", "dayOrder", "cash", "card", "ded1", "rec1", "ded2", "rec2", "ded3", "rec3", "addition", "notes", "createdAt", "updatedAt"]
+    },
+    "CigaretteItem": {
+      "title": "CigaretteItem",
+      "description": "Cigarette inventory row (1..50) tracking brought quantities, remaining stock, and unit cost/sell prices.",
+      "type": "object",
+      "properties": {
+        "sortOrder": {
+          "type": "integer",
+          "description": "Row index (1 to 50)"
+        },
+        "name": {
+          "type": "string",
+          "description": "Cigarette brand name"
+        },
+        "q1": {
+          "type": "number",
+          "description": "Brought batch 1 quantity"
+        },
+        "q2": {
+          "type": "number",
+          "description": "Brought batch 2 quantity"
+        },
+        "rem": {
+          "type": "number",
+          "description": "Remaining quantity at month end"
+        },
+        "cost": {
+          "type": "number",
+          "description": "Unit purchase cost"
+        },
+        "sell": {
+          "type": "number",
+          "description": "Unit selling price"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on update (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": ["sortOrder", "name", "q1", "q2", "rem", "cost", "sell", "createdAt", "updatedAt"]
+    },
+    "FixedExpense": {
+      "title": "FixedExpense",
+      "description": "Monthly fixed expense or deduction category.",
+      "type": "object",
+      "properties": {
+        "sortOrder": {
+          "type": "integer",
+          "description": "Expense row order"
+        },
+        "type": {
+          "type": "string",
+          "description": "Expense category name"
+        },
+        "amount": {
+          "type": "number",
+          "description": "Expense amount"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on update (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": ["sortOrder", "type", "amount", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/ledgers/{ledgerId}": {
+      "schema": { "$ref": "#/entities/LedgerConfig" },
+      "description": "User-owned monthly shop ledger configuration"
+    },
+    "/users/{userId}/ledgers/{ledgerId}/days/{dayId}": {
+      "schema": { "$ref": "#/entities/DayRecord" },
+      "description": "31 daily sales and cashflow records for the ledger"
+    },
+    "/users/{userId}/ledgers/{ledgerId}/cigarettes/{cigId}": {
+      "schema": { "$ref": "#/entities/CigaretteItem" },
+      "description": "50 cigarette inventory rows for the ledger"
+    },
+    "/users/{userId}/ledgers/{ledgerId}/expenses/{expId}": {
+      "schema": { "$ref": "#/entities/FixedExpense" },
+      "description": "Monthly fixed expenses for the ledger"
+    }
+  }
+}

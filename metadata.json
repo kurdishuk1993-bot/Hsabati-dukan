@@ -1,0 +1,6 @@
+{
+  "name": "حساباتی دوکان",
+  "description": "سیستەمی پرۆفیشناڵی بەڕێوەبردنی حساباتی ڕۆژانە، فرۆشی کاش و کارت، لێبڕینەکان، جەردی جگەرە و خەرجییەکانی دوکان",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
